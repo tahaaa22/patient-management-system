@@ -8,13 +8,14 @@ info:
     consent management, QMS, audit logs, and export functionalities.
 
 servers:
-  - url: http://localhost:8080
+  - url: http://localhost:3000
     description: Local development
 
 tags:
   - name: Auth
   - name: Patients
   - name: Encounters
+  - name: Lab Results
   - name: Consents
   - name: Audit
   - name: Admin
@@ -54,48 +55,108 @@ components:
 
     Patient:
       type: object
-      required: [firstName, lastName, dob, gender]
+      required: [nationalId, firstName, lastName, dateOfBirth, gender, phone]
       properties:
         id:
           type: string
-          example: "p_12345"
+          format: uuid
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        nationalId:
+          type: string
+          pattern: '^[23]\d{13}$'
+          example: "29912011234567"
         firstName:
           type: string
+          maxLength: 100
         lastName:
           type: string
-        dob:
+          maxLength: 100
+        dateOfBirth:
           type: string
           format: date
         gender:
           type: string
-          enum: [male, female, other]
-        nationalId:
-          type: string
-        phone:
-          type: string
+          enum: [male, female]
         email:
           type: string
+          format: email
+        phone:
+          type: string
+          pattern: '^(010|011|012|015)\d{8}$'
+          example: "01012345678"
         address:
+          type: object
+          properties:
+            street:
+              type: string
+              maxLength: 255
+            city:
+              type: string
+              maxLength: 100
+            state:
+              type: string
+              maxLength: 100
+            postalCode:
+              type: string
+              maxLength: 20
+            country:
+              type: string
+              maxLength: 100
+        consentStatus:
           type: string
-        emergencyContact:
+          enum: [active, pending, expired, revoked]
+          default: pending
+        status:
           type: string
+          enum: [active, inactive, deceased]
+          default: active
+        createdBy:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
 
     Encounter:
       type: object
+      required: [patientId, clinicianId, dateTime, type]
       properties:
         id:
           type: string
-        date:
+          format: uuid
+        patientId:
+          type: string
+          format: uuid
+        clinicianId:
+          type: string
+          format: uuid
+        clinicianName:
+          type: string
+          maxLength: 200
+        dateTime:
           type: string
           format: date-time
-        clinicianId:
+        type:
+          type: string
+          enum: [routine, emergency, follow-up, initial, procedure]
+        status:
+          type: string
+          enum: [scheduled, in-progress, completed, cancelled]
+          default: scheduled
+        notes:
           type: string
         vitals:
           type: object
           properties:
-            bp:
-              type: string
-              example: "120/80"
+            systolic:
+              type: number
+              example: 120
+            diastolic:
+              type: number
+              example: 80
             heartRate:
               type: number
               example: 72
@@ -105,22 +166,122 @@ components:
             spo2:
               type: number
               example: 98
-        notes:
+        diagnoses:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+              description:
+                type: string
+        medications:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              dosage:
+                type: string
+              frequency:
+                type: string
+        procedures:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+              description:
+                type: string
+        createdAt:
           type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
 
     Consent:
       type: object
+      required: [patientId, type, scope, signedDate, signerName]
       properties:
-        id: { type: string }
-        patientId: { type: string }
+        id:
+          type: string
+          format: uuid
+        patientId:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [treatment, research, data-sharing, imaging]
         scope:
           type: string
           enum: [full, limited]
-        expiresAt:
+        status:
+          type: string
+          enum: [active, pending, expired, revoked]
+          default: pending
+        signedDate:
           type: string
           format: date
-        fileUrl:
+        expiryDate:
           type: string
+          format: date
+        signerName:
+          type: string
+          maxLength: 200
+        documentUrl:
+          type: string
+        notes:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    LabResult:
+      type: object
+      required: [patientId, testName, value, status, date]
+      properties:
+        id:
+          type: string
+          format: uuid
+        patientId:
+          type: string
+          format: uuid
+        testName:
+          type: string
+          maxLength: 255
+          example: "Complete Blood Count"
+        value:
+          type: string
+          maxLength: 100
+          example: "4.5"
+        unit:
+          type: string
+          maxLength: 50
+          example: "million cells/mcL"
+        referenceRange:
+          type: string
+          maxLength: 100
+          example: "4.5-5.5"
+        status:
+          type: string
+          enum: [normal, abnormal, critical]
+        date:
+          type: string
+          format: date-time
+        orderedBy:
+          type: string
+          format: uuid
+        notes:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
 
     AuditRecord:
       type: object
@@ -301,6 +462,121 @@ paths:
                 $ref: '#/components/schemas/Encounter'
 
   ############################################################
+  # LAB RESULTS
+  ############################################################
+
+  /api/patients/{id}/labs:
+    post:
+      tags: [Lab Results]
+      summary: Create a new lab result for a patient
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Patient ID
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LabResult'
+            example:
+              testName: "Complete Blood Count"
+              value: "4.5"
+              unit: "million cells/mcL"
+              referenceRange: "4.5-5.5"
+              status: "normal"
+              date: "2024-12-16T10:30:00Z"
+              notes: "Patient fasted before test"
+      responses:
+        "201":
+          description: Lab result created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabResult'
+
+    get:
+      tags: [Lab Results]
+      summary: Get all lab results for a patient
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Patient ID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: List of lab results
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LabResult'
+
+  /api/labs/{id}:
+    get:
+      tags: [Lab Results]
+      summary: Get a specific lab result
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Lab result ID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Lab result details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabResult'
+
+    put:
+      tags: [Lab Results]
+      summary: Update a lab result
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Lab result ID
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LabResult'
+      responses:
+        "200":
+          description: Lab result updated
+
+    delete:
+      tags: [Lab Results]
+      summary: Delete a lab result
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Lab result ID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Lab result deleted
+
+  ############################################################
   # CONSENTS
   ############################################################
 
@@ -314,16 +590,27 @@ paths:
           multipart/form-data:
             schema:
               type: object
-              required: [patientId, scope, file]
+              required: [patientId, type, scope, signedDate, signerName, file]
               properties:
                 patientId:
                   type: string
+                  format: uuid
+                type:
+                  type: string
+                  enum: [treatment, research, data-sharing, imaging]
                 scope:
                   type: string
                   enum: [full, limited]
-                expiresAt:
+                signedDate:
                   type: string
                   format: date
+                expiryDate:
+                  type: string
+                  format: date
+                signerName:
+                  type: string
+                notes:
+                  type: string
                 file:
                   type: string
                   format: binary

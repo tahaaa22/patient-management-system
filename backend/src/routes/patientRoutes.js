@@ -151,7 +151,7 @@ router.get('/', authenticateToken, getPatients);
  *                 format: date
  *               gender:
  *                 type: string
- *                 enum: [male, female, other, unknown]
+ *                 enum: [male, female]
  *               email:
  *                 type: string
  *               phone:

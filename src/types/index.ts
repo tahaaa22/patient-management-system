@@ -13,7 +13,7 @@ export interface User {
   lastLogin?: string;
 }
 
-export type Gender = 'male' | 'female' | 'other' | 'unknown';
+export type Gender = 'male' | 'female';
 
 export interface EmergencyContact {
   name: string;
