@@ -21,12 +21,14 @@ import {
   Heart,
   Thermometer,
   Activity,
+  Loader2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Separator } from '@/components/ui/separator';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,
   TableBody,
@@ -35,7 +37,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { mockPatients, mockEncounters, mockLabResults, mockConsents } from '@/data/mockData';
+import { usePatient, usePatientEncounters, usePatientLabResults, usePatientConsents } from '@/hooks/use-api';
 
 const container = {
   hidden: { opacity: 0 },
@@ -55,12 +57,26 @@ export default function PatientProfilePage() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('overview');
 
-  const patient = mockPatients.find((p) => p.id === id);
-  const encounters = mockEncounters.filter((e) => e.patientId === id);
-  const labResults = mockLabResults.filter((l) => l.patientId === id);
-  const consents = mockConsents.filter((c) => c.patientId === id);
+  // Fetch patient data
+  const { data: patient, isLoading: patientLoading, isError } = usePatient(id || '');
+  const { data: encountersData, isLoading: encountersLoading } = usePatientEncounters(id || '');
+  const { data: labsData, isLoading: labsLoading } = usePatientLabResults(id || '');
+  const { data: consentsData, isLoading: consentsLoading } = usePatientConsents(id || '');
 
-  if (!patient) {
+  const encounters = encountersData?.encounters || [];
+  const labResults = labsData?.labResults || [];
+  const consents = consentsData?.consents || [];
+
+  if (patientLoading) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20">
+        <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
+        <p className="text-muted-foreground">Loading patient data...</p>
+      </div>
+    );
+  }
+
+  if (isError || !patient) {
     return (
       <div className="flex flex-col items-center justify-center py-20">
         <AlertCircle className="h-12 w-12 text-muted-foreground mb-4" />

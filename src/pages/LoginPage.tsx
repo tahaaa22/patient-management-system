@@ -13,7 +13,7 @@ import { useAuthStore } from '@/stores/authStore';
 export default function LoginPage() {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { login, isLoading, isAuthenticated } = useAuthStore();
+  const { login, isLoading, isAuthenticated, error, clearError } = useAuthStore();
   
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -25,6 +25,7 @@ export default function LoginPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    clearError();
     
     if (!email || !password) {
       toast({
@@ -46,7 +47,7 @@ export default function LoginPage() {
     } else {
       toast({
         title: 'Login Failed',
-        description: 'Invalid credentials. Try: admin@pdms.health',
+        description: error || 'Invalid credentials. Please try again.',
         variant: 'destructive',
       });
     }
@@ -202,9 +203,9 @@ export default function LoginPage() {
               <div className="mt-6 p-4 bg-muted rounded-lg">
                 <p className="text-xs text-muted-foreground mb-2">Demo credentials:</p>
                 <div className="space-y-1 text-xs">
-                  <p><strong>Admin:</strong> admin@pdms.health</p>
-                  <p><strong>Clinician:</strong> dr.chen@pdms.health</p>
-                  <p><strong>Password:</strong> any text</p>
+                  <p><strong>Admin:</strong> admin@medtrack.health / Admin123!</p>
+                  <p><strong>Clinician:</strong> clinician@medtrack.health / Clinician123!</p>
+                  <p><strong>Data Manager:</strong> datamanager@medtrack.health / DataMgr123!</p>
                 </div>
               </div>
             </CardContent>

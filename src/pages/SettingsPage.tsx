@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
+import { toast } from 'sonner';
 
 const container = {
   hidden: { opacity: 0 },
@@ -39,8 +40,8 @@ export default function SettingsPage() {
               <CardDescription>Manage user accounts and permissions</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <Button className="w-full">Manage Users</Button>
-              <Button variant="outline" className="w-full">Invite New User</Button>
+              <Button className="w-full" onClick={() => toast.info('User management coming soon')}>Manage Users</Button>
+              <Button variant="outline" className="w-full" onClick={() => toast.info('User invitation coming soon')}>Invite New User</Button>
             </CardContent>
           </Card>
         </motion.div>
@@ -116,8 +117,8 @@ export default function SettingsPage() {
               <CardDescription>Database and storage settings</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <Button variant="outline" className="w-full">Export All Data</Button>
-              <Button variant="outline" className="w-full">Data Retention Policy</Button>
+              <Button variant="outline" className="w-full" onClick={() => toast.info('Data export coming soon')}>Export All Data</Button>
+              <Button variant="outline" className="w-full" onClick={() => toast.info('Data retention policy configuration coming soon')}>Data Retention Policy</Button>
             </CardContent>
           </Card>
         </motion.div>
@@ -137,7 +138,7 @@ export default function SettingsPage() {
             <p className="text-sm text-muted-foreground mb-4">
               API keys are used to authenticate external integrations with the PDMS system.
             </p>
-            <Button>Generate New API Key</Button>
+            <Button onClick={() => toast.info('API key generation coming soon')}>Generate New API Key</Button>
           </CardContent>
         </Card>
       </motion.div>

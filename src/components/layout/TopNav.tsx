@@ -15,7 +15,6 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAuthStore } from '@/stores/authStore';
-import { mockNotifications } from '@/data/mockData';
 import { useNavigate } from 'react-router-dom';
 
 interface TopNavProps {
@@ -27,7 +26,8 @@ export function TopNav({ onMenuClick }: TopNavProps) {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
   
-  const unreadNotifications = mockNotifications.filter((n) => !n.read);
+  // TODO: Fetch notifications from API
+  const unreadNotifications: any[] = [];
 
   const handleLogout = () => {
     logout();
@@ -98,33 +98,39 @@ export function TopNav({ onMenuClick }: TopNavProps) {
                 </Badge>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
-              {mockNotifications.slice(0, 5).map((notification) => (
-                <DropdownMenuItem
-                  key={notification.id}
-                  className="flex flex-col items-start gap-1 p-3 cursor-pointer"
-                >
-                  <div className="flex items-center gap-2 w-full">
-                    <div
-                      className={`h-2 w-2 rounded-full ${
-                        notification.type === 'critical'
-                          ? 'bg-destructive'
-                          : notification.type === 'warning'
-                          ? 'bg-warning'
-                          : 'bg-info'
-                      }`}
-                    />
-                    <span className="font-medium text-sm">{notification.title}</span>
-                    {!notification.read && (
-                      <Badge variant="secondary" className="ml-auto text-[10px]">
-                        New
-                      </Badge>
-                    )}
-                  </div>
-                  <p className="text-xs text-muted-foreground line-clamp-2 pl-4">
-                    {notification.message}
-                  </p>
-                </DropdownMenuItem>
-              ))}
+              {unreadNotifications.length === 0 ? (
+                <div className="p-4 text-center text-sm text-muted-foreground">
+                  No new notifications
+                </div>
+              ) : (
+                unreadNotifications.slice(0, 5).map((notification: any) => (
+                  <DropdownMenuItem
+                    key={notification.id}
+                    className="flex flex-col items-start gap-1 p-3 cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2 w-full">
+                      <div
+                        className={`h-2 w-2 rounded-full ${
+                          notification.type === 'critical'
+                            ? 'bg-destructive'
+                            : notification.type === 'warning'
+                            ? 'bg-warning'
+                            : 'bg-info'
+                        }`}
+                      />
+                      <span className="font-medium text-sm">{notification.title}</span>
+                      {!notification.read && (
+                        <Badge variant="secondary" className="ml-auto text-[10px]">
+                          New
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="text-xs text-muted-foreground line-clamp-2">
+                      {notification.message}
+                    </p>
+                  </DropdownMenuItem>
+                ))
+              )}
               <DropdownMenuSeparator />
               <DropdownMenuItem className="text-center text-primary justify-center">
                 View all notifications

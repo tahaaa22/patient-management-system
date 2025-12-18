@@ -10,54 +10,19 @@ import {
   TrendingUp,
   ArrowUpRight,
   Clock,
+  Loader2,
+  FileText,
+  Activity,
 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useAuthStore } from '@/stores/authStore';
-import { mockDashboardStats, mockNotifications, mockEncounters, mockPatients } from '@/data/mockData';
+import { useDashboardStats, usePatients, useEncounters, useLabResults, useConsents, useAuditLogs } from '@/hooks/use-api';
 import { format } from 'date-fns';
 import { useNavigate } from 'react-router-dom';
-
-const stats = [
-  {
-    label: 'Total Patients',
-    value: mockDashboardStats.totalPatients,
-    icon: Users,
-    change: '+12%',
-    trend: 'up',
-    color: 'text-primary',
-    bgColor: 'bg-primary/10',
-  },
-  {
-    label: 'Active Encounters',
-    value: mockDashboardStats.activeEncounters,
-    icon: Stethoscope,
-    change: '+5%',
-    trend: 'up',
-    color: 'text-success',
-    bgColor: 'bg-success/10',
-  },
-  {
-    label: 'Pending Labs',
-    value: mockDashboardStats.pendingLabs,
-    icon: FlaskConical,
-    change: '-3%',
-    trend: 'down',
-    color: 'text-warning',
-    bgColor: 'bg-warning/10',
-  },
-  {
-    label: 'Critical Alerts',
-    value: mockDashboardStats.criticalAlerts,
-    icon: AlertTriangle,
-    change: '+1',
-    trend: 'up',
-    color: 'text-destructive',
-    bgColor: 'bg-destructive/10',
-  },
-];
 
 const container = {
   hidden: { opacity: 0 },
@@ -76,11 +41,115 @@ export default function DashboardPage() {
   const { user } = useAuthStore();
   const navigate = useNavigate();
 
-  const todayEncounters = mockEncounters.filter(
-    (e) => e.status === 'scheduled' || e.status === 'in-progress'
-  );
+  // Fetch dashboard data
+  const { data: dashboardStats, isLoading: statsLoading } = useDashboardStats();
+  const { data: patientsData, isLoading: patientsLoading } = usePatients({ limit: 100 });
+  const { data: encountersData, isLoading: encountersLoading } = useEncounters({ limit: 20 });
+  const { data: labsData, isLoading: labsLoading } = useLabResults({ limit: 50 });
+  const { data: consentsData, isLoading: consentsLoading } = useConsents({ limit: 100 });
+  const { data: auditData, isLoading: auditLoading } = useAuditLogs({ limit: 10 });
 
-  const criticalNotifications = mockNotifications.filter((n) => n.type === 'critical');
+  // Get today's encounters
+  const todayEncounters = encountersData?.encounters?.filter((enc: any) => {
+    const encDate = new Date(enc.dateTime || enc.date_time);
+    const today = new Date();
+    return encDate.toDateString() === today.toDateString();
+  }) || [];
+
+  // Get recent/upcoming encounters (scheduled or in-progress)
+  const activeEncounters = encountersData?.encounters?.filter((enc: any) => 
+    enc.status === 'scheduled' || enc.status === 'in-progress'
+  ) || [];
+
+  // Get critical/abnormal lab results
+  const criticalLabs = labsData?.labResults?.filter((lab: any) => 
+    lab.status === 'critical' || lab.status === 'abnormal'
+  ) || [];
+
+  // Get pending labs
+  const pendingLabs = labsData?.labResults?.filter((lab: any) => 
+    lab.status === 'pending'
+  ) || [];
+
+  // Calculate data quality metrics
+  const patients = patientsData?.patients || [];
+  const totalPatients = patients.length;
+  
+  // Check for missing data
+  const patientsWithMissingData = patients.filter((p: any) => 
+    !p.phone || !p.email || !p.bloodType || !p.nationalId || !p.address
+  );
+  const dataCompleteness = totalPatients > 0 
+    ? Math.round(((totalPatients - patientsWithMissingData.length) / totalPatients) * 100)
+    : 100;
+
+  // Check consent status
+  const consents = consentsData?.consents || [];
+  const activeConsents = consents.filter((c: any) => c.status === 'active');
+  const expiredConsents = consents.filter((c: any) => {
+    if (!c.expiryDate) return false;
+    return new Date(c.expiryDate) < new Date();
+  });
+  const validConsentsPercent = consents.length > 0
+    ? Math.round(((consents.length - expiredConsents.length) / consents.length) * 100)
+    : 100;
+
+  const stats = [
+    {
+      label: 'Total Patients',
+      value: dashboardStats?.totalPatients || patientsData?.total || 0,
+      icon: Users,
+      change: `${patientsWithMissingData.length} incomplete`,
+      trend: patientsWithMissingData.length > 0 ? 'down' : 'up',
+      color: 'text-primary',
+      bgColor: 'bg-primary/10',
+    },
+    {
+      label: 'Active Encounters',
+      value: dashboardStats?.activeEncounters || activeEncounters.length,
+      icon: Stethoscope,
+      change: `${todayEncounters.length} today`,
+      trend: 'up',
+      color: 'text-success',
+      bgColor: 'bg-success/10',
+    },
+    {
+      label: 'Pending Labs',
+      value: pendingLabs.length,
+      icon: FlaskConical,
+      change: `${criticalLabs.length} critical`,
+      trend: criticalLabs.length > 0 ? 'up' : 'down',
+      color: 'text-warning',
+      bgColor: 'bg-warning/10',
+    },
+    {
+      label: 'Critical Alerts',
+      value: criticalLabs.length + expiredConsents.length,
+      icon: AlertTriangle,
+      change: `${expiredConsents.length} expired consents`,
+      trend: (criticalLabs.length + expiredConsents.length) > 0 ? 'up' : 'down',
+      color: 'text-destructive',
+      bgColor: 'bg-destructive/10',
+    },
+  ];
+
+  // Build critical notifications from real data
+  const criticalNotifications = [
+    ...criticalLabs.slice(0, 3).map((lab: any) => ({
+      id: `lab-${lab.id}`,
+      title: `Critical Lab Result: ${lab.testName || lab.test_name}`,
+      message: `Patient ${lab.patientName || 'Unknown'} - ${lab.result} ${lab.unit || ''}`,
+      createdAt: lab.resultDate || lab.result_date || new Date().toISOString(),
+      type: 'lab',
+    })),
+    ...expiredConsents.slice(0, 2).map((consent: any) => ({
+      id: `consent-${consent.id}`,
+      title: `Expired Consent: ${consent.consentType || consent.consent_type}`,
+      message: `Patient ${consent.patientName || 'Unknown'} - Expired ${consent.expiryDate ? format(new Date(consent.expiryDate), 'MMM d, yyyy') : ''}`,
+      createdAt: consent.expiryDate || new Date().toISOString(),
+      type: 'consent',
+    })),
+  ];
 
   return (
     <motion.div
@@ -104,106 +173,117 @@ export default function DashboardPage() {
         variants={item}
         className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
       >
-        {stats.map((stat) => {
-          const Icon = stat.icon;
-          return (
-            <Card key={stat.label} className="relative overflow-hidden">
+        {statsLoading ? (
+          // Loading skeletons
+          Array.from({ length: 4 }).map((_, i) => (
+            <Card key={i}>
               <CardContent className="p-6">
-                <div className="flex items-start justify-between">
-                  <div className="space-y-2">
-                    <p className="text-sm font-medium text-muted-foreground">
-                      {stat.label}
-                    </p>
-                    <p className="text-3xl font-bold">{stat.value}</p>
-                    <div className="flex items-center gap-1 text-xs">
-                      <span
-                        className={
-                          stat.trend === 'up' ? 'text-success' : 'text-destructive'
-                        }
-                      >
-                        {stat.change}
-                      </span>
-                      <span className="text-muted-foreground">from last month</span>
-                    </div>
-                  </div>
-                  <div className={`rounded-lg p-3 ${stat.bgColor}`}>
-                    <Icon className={`h-5 w-5 ${stat.color}`} />
-                  </div>
-                </div>
+                <Skeleton className="h-24 w-full" />
               </CardContent>
             </Card>
-          );
-        })}
+          ))
+        ) : (
+          stats.map((stat) => {
+            const Icon = stat.icon;
+            return (
+              <Card key={stat.label} className="relative overflow-hidden">
+                <CardContent className="p-6">
+                  <div className="flex items-start justify-between">
+                    <div className="space-y-2">
+                      <p className="text-sm font-medium text-muted-foreground">
+                        {stat.label}
+                      </p>
+                      <p className="text-3xl font-bold">{stat.value}</p>
+                      <div className="flex items-center gap-1 text-xs">
+                        <span
+                          className={
+                            stat.trend === 'up' && stat.label !== 'Critical Alerts' ? 'text-success' : 'text-warning'
+                          }
+                        >
+                          {stat.change}
+                        </span>
+                      </div>
+                    </div>
+                    <div className={`rounded-lg p-3 ${stat.bgColor}`}>
+                      <Icon className={`h-5 w-5 ${stat.color}`} />
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })
+        )}
       </motion.div>
 
       {/* Main Content Grid */}
       <div className="grid gap-6 lg:grid-cols-3">
-        {/* Today's Schedule */}
+        {/* Today's Schedule / Recent Encounters */}
         <motion.div variants={item} className="lg:col-span-2">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <div>
                 <CardTitle className="flex items-center gap-2">
                   <Calendar className="h-5 w-5 text-primary" />
-                  Today's Schedule
+                  Recent Encounters
                 </CardTitle>
                 <CardDescription>
-                  {mockDashboardStats.todayAppointments} appointments scheduled
+                  {activeEncounters.length} active, {todayEncounters.length} today
                 </CardDescription>
               </div>
-              <Button variant="outline" size="sm">
+              <Button variant="outline" size="sm" onClick={() => navigate('/encounters')}>
                 View All
               </Button>
             </CardHeader>
             <CardContent>
-              <div className="space-y-4">
-                {todayEncounters.length > 0 ? (
-                  todayEncounters.map((encounter) => {
-                    const patient = mockPatients.find((p) => p.id === encounter.patientId);
-                    return (
-                      <div
-                        key={encounter.id}
-                        className="flex items-center justify-between p-4 rounded-lg bg-muted/50 hover:bg-muted transition-colors cursor-pointer"
-                        onClick={() => navigate(`/patients/${encounter.patientId}`)}
-                      >
-                        <div className="flex items-center gap-4">
-                          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
-                            <span className="text-sm font-semibold text-primary">
-                              {patient?.firstName.charAt(0)}{patient?.lastName.charAt(0)}
-                            </span>
-                          </div>
-                          <div>
-                            <p className="font-medium">
-                              {patient?.firstName} {patient?.lastName}
-                            </p>
-                            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                              <Clock className="h-3 w-3" />
-                              {format(new Date(encounter.dateTime), 'h:mm a')}
-                              <span>•</span>
-                              <span className="capitalize">{encounter.type}</span>
-                            </div>
-                          </div>
+              {encountersLoading ? (
+                <div className="space-y-3">
+                  {Array.from({ length: 3 }).map((_, i) => (
+                    <Skeleton key={i} className="h-16 w-full" />
+                  ))}
+                </div>
+              ) : activeEncounters.length > 0 ? (
+                <div className="space-y-3">
+                  {activeEncounters.slice(0, 5).map((encounter: any) => (
+                    <div
+                      key={encounter.id}
+                      className="flex items-center justify-between p-3 rounded-lg border bg-card hover:bg-muted/50 cursor-pointer transition-colors"
+                      onClick={() => navigate(`/encounters/${encounter.id}`)}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className={`h-10 w-10 rounded-full flex items-center justify-center ${
+                          encounter.status === 'in-progress' ? 'bg-success/10' : 'bg-primary/10'
+                        }`}>
+                          <Stethoscope className={`h-5 w-5 ${
+                            encounter.status === 'in-progress' ? 'text-success' : 'text-primary'
+                          }`} />
                         </div>
-                        <Badge
-                          variant={
-                            encounter.status === 'scheduled'
-                              ? 'secondary'
-                              : encounter.status === 'in-progress'
-                              ? 'default'
-                              : 'outline'
-                          }
-                        >
-                          {encounter.status.replace('-', ' ')}
-                        </Badge>
+                        <div>
+                          <p className="font-medium text-sm">{encounter.patientName || 'Unknown Patient'}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {encounter.encounterType || encounter.encounter_type} • {encounter.department}
+                          </p>
+                        </div>
                       </div>
-                    );
-                  })
-                ) : (
-                  <div className="text-center py-8 text-muted-foreground">
-                    No scheduled appointments for today
-                  </div>
-                )}
-              </div>
+                      <div className="text-right">
+                        <Badge variant={encounter.status === 'in-progress' ? 'default' : 'outline'} className="capitalize">
+                          {encounter.status}
+                        </Badge>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          {format(new Date(encounter.dateTime || encounter.date_time), 'MMM d, h:mm a')}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
+                  <Calendar className="h-12 w-12 mb-2 opacity-50" />
+                  <p>No active encounters</p>
+                  <Button variant="link" size="sm" onClick={() => navigate('/encounters')}>
+                    View all encounters
+                  </Button>
+                </div>
+              )}
             </CardContent>
           </Card>
         </motion.div>
@@ -309,7 +389,7 @@ export default function DashboardPage() {
                   Data Quality
                 </CardTitle>
                 <CardDescription>
-                  {mockDashboardStats.dataIssues} issues require attention
+                  {patientsWithMissingData.length + expiredConsents.length} issues require attention
                 </CardDescription>
               </div>
               <Button variant="ghost" size="sm" onClick={() => navigate('/qms')}>
@@ -321,28 +401,104 @@ export default function DashboardPage() {
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground">Data Completeness</span>
-                  <span className="font-medium">94%</span>
+                  <span className={`font-medium ${dataCompleteness < 80 ? 'text-destructive' : dataCompleteness < 95 ? 'text-warning' : 'text-success'}`}>
+                    {dataCompleteness}%
+                  </span>
                 </div>
-                <Progress value={94} className="h-2" />
+                <Progress value={dataCompleteness} className={`h-2 ${dataCompleteness < 80 ? '[&>div]:bg-destructive' : dataCompleteness < 95 ? '[&>div]:bg-warning' : ''}`} />
+                {patientsWithMissingData.length > 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    {patientsWithMissingData.length} patient(s) with incomplete data
+                  </p>
+                )}
               </div>
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground">Valid Consents</span>
-                  <span className="font-medium">87%</span>
+                  <span className={`font-medium ${validConsentsPercent < 80 ? 'text-destructive' : validConsentsPercent < 95 ? 'text-warning' : 'text-success'}`}>
+                    {validConsentsPercent}%
+                  </span>
                 </div>
-                <Progress value={87} className="h-2" />
+                <Progress value={validConsentsPercent} className={`h-2 ${validConsentsPercent < 80 ? '[&>div]:bg-destructive' : validConsentsPercent < 95 ? '[&>div]:bg-warning' : ''}`} />
+                {expiredConsents.length > 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    {expiredConsents.length} expired consent(s)
+                  </p>
+                )}
               </div>
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-sm">
-                  <span className="text-muted-foreground">Audit Compliance</span>
-                  <span className="font-medium">100%</span>
+                  <span className="text-muted-foreground">Total Records</span>
+                  <span className="font-medium">{totalPatients} patients</span>
                 </div>
-                <Progress value={100} className="h-2" />
+                <div className="flex gap-2 text-xs">
+                  <Badge variant="outline">{consents.length} consents</Badge>
+                  <Badge variant="outline">{encountersData?.encounters?.length || 0} encounters</Badge>
+                  <Badge variant="outline">{labsData?.labResults?.length || 0} labs</Badge>
+                </div>
               </div>
             </CardContent>
           </Card>
         </motion.div>
       </div>
+
+      {/* Recent Activity */}
+      <motion.div variants={item}>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <Activity className="h-5 w-5 text-primary" />
+                Recent Activity
+              </CardTitle>
+              <CardDescription>Latest system activities</CardDescription>
+            </div>
+            <Button variant="ghost" size="sm" onClick={() => navigate('/audit')}>
+              View Audit Log
+              <ArrowUpRight className="ml-1 h-4 w-4" />
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {auditLoading ? (
+              <div className="space-y-3">
+                {Array.from({ length: 3 }).map((_, i) => (
+                  <Skeleton key={i} className="h-12 w-full" />
+                ))}
+              </div>
+            ) : auditData?.logs && auditData.logs.length > 0 ? (
+              <div className="space-y-3">
+                {auditData.logs.slice(0, 5).map((log: any) => (
+                  <div key={log.id} className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted/50">
+                    <div className={`h-8 w-8 rounded-full flex items-center justify-center ${
+                      log.action?.includes('CREATE') ? 'bg-success/10' :
+                      log.action?.includes('UPDATE') ? 'bg-primary/10' :
+                      log.action?.includes('DELETE') ? 'bg-destructive/10' : 'bg-muted'
+                    }`}>
+                      <FileText className={`h-4 w-4 ${
+                        log.action?.includes('CREATE') ? 'text-success' :
+                        log.action?.includes('UPDATE') ? 'text-primary' :
+                        log.action?.includes('DELETE') ? 'text-destructive' : 'text-muted-foreground'
+                      }`} />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium truncate">
+                        {log.action?.replace(/_/g, ' ')} - {log.resourceType || log.resource_type}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {log.userName || log.user_name || 'System'} • {format(new Date(log.timestamp), 'MMM d, h:mm a')}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-4 text-muted-foreground text-sm">
+                No recent activity
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </motion.div>
     </motion.div>
   );
 }
