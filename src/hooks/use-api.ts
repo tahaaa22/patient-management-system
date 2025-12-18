@@ -38,7 +38,17 @@ export const usePatients = (params?: { page?: number; limit?: number; search?: s
 export const usePatient = (id: string) => {
   return useQuery({
     queryKey: queryKeys.patient(id),
-    queryFn: () => patientsAPI.getPatientById(id),
+    queryFn: async () => {
+      console.log('🔍 Fetching patient with ID:', id);
+      try {
+        const data = await patientsAPI.getPatientById(id);
+        console.log('✅ Patient data received:', data);
+        return data;
+      } catch (error) {
+        console.error('❌ Error fetching patient:', error);
+        throw error;
+      }
+    },
     enabled: !!id,
   });
 };

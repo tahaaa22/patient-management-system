@@ -54,6 +54,12 @@ export const getPatientConsents = async (req, res) => {
     try {
         const { id: patientId } = req.params;
 
+        // Validate UUID format
+        const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        if (!uuidRegex.test(patientId)) {
+            return res.status(400).json({ error: 'Invalid patient ID format' });
+        }
+
         const query = `
             SELECT * FROM consents
             WHERE patient_id = $1

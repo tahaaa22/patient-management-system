@@ -30,7 +30,7 @@ export const getAllEncounters = async (req, res) => {
         `;
 
         const countQuery = `SELECT COUNT(*) as total FROM encounters`;
-        
+
         const [encounters, countResult] = await Promise.all([
             pool.query(query, [limit, offset]),
             pool.query(countQuery)
@@ -407,6 +407,12 @@ export const getPatientEncounters = async (req, res) => {
     try {
         const { id: patientId } = req.params;
 
+        // Validate UUID format
+        const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        if (!uuidRegex.test(patientId)) {
+            return res.status(400).json({ error: 'Invalid patient ID format' });
+        }
+
         const query = `
             SELECT 
                 e.id, e.clinician_id, e.clinician_name, e.date_time, 
@@ -428,6 +434,9 @@ export const getPatientEncounters = async (req, res) => {
                 type: e.type,
                 status: e.status,
                 notes: e.notes,
+                diagnoses: [],
+                vitals: {},
+                medications: [],
                 createdAt: e.created_at
             }))
         });
