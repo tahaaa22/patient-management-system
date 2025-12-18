@@ -1,12 +1,37 @@
 import express from 'express';
 import { authenticateToken } from '../middleware/auth.js';
 import {
+    getAllLabResults,
     getPatientLabResults,
     createLabResult,
     getLabResultById
 } from '../controllers/labController.js';
 
 const router = express.Router();
+
+/**
+ * @swagger
+ * /api/labs:
+ *   get:
+ *     summary: Get all lab results
+ *     description: Retrieve all lab results with pagination
+ *     tags: [Labs]
+ *     parameters:
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           default: 50
+ *       - in: query
+ *         name: offset
+ *         schema:
+ *           type: integer
+ *           default: 0
+ *     responses:
+ *       200:
+ *         description: List of lab results
+ */
+router.get('/', authenticateToken, getAllLabResults);
 
 /**
  * @swagger

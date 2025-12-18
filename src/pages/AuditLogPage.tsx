@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { format } from 'date-fns';
-import { ShieldCheck, Search, Filter, Eye, Download, User, FileText, Stethoscope, FlaskConical } from 'lucide-react';
+import { ShieldCheck, Search, Filter, Eye, Download, User, FileText, Stethoscope, FlaskConical, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -14,8 +14,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { mockAuditLog } from '@/data/mockData';
 import type { AuditLogEntry } from '@/types';
+import { useAuditLogs } from '@/hooks/use-api';
+import { Skeleton } from '@/components/ui/skeleton';
 
 const container = {
   hidden: { opacity: 0 },
@@ -30,6 +31,11 @@ const item = {
 export default function AuditLogPage() {
   const [actionFilter, setActionFilter] = useState<string>('all');
   const [entityFilter, setEntityFilter] = useState<string>('all');
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 15;
+  
+  const { data: auditData, isLoading } = useAuditLogs({ page: currentPage, limit: itemsPerPage });
+  const auditLogs = auditData?.logs || [];
 
   const getActionIcon = (action: AuditLogEntry['action']) => {
     switch (action) {
@@ -61,7 +67,7 @@ export default function AuditLogPage() {
     }
   };
 
-  const filteredLogs = mockAuditLog.filter((log) => {
+  const filteredLogs = auditLogs.filter((log) => {
     const matchesAction = actionFilter === 'all' || log.action === actionFilter;
     const matchesEntity = entityFilter === 'all' || log.entityType === entityFilter;
     return matchesAction && matchesEntity;
@@ -138,6 +144,19 @@ export default function AuditLogPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
+            {isLoading ? (
+              <div className="space-y-4">
+                {[...Array(5)].map((_, i) => (
+                  <Skeleton key={i} className="h-24 w-full" />
+                ))}
+              </div>
+            ) : filteredLogs.length === 0 ? (
+              <div className="text-center py-12 text-muted-foreground">
+                <ShieldCheck className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                <p className="text-lg font-medium mb-2">No Audit Entries</p>
+                <p className="text-sm">System activities will be logged here as they occur</p>
+              </div>
+            ) : (
             <div className="space-y-4">
               {filteredLogs.map((log) => (
                 <div
@@ -185,6 +204,58 @@ export default function AuditLogPage() {
                 </div>
               ))}
             </div>
+            )}
+            
+            {/* Pagination Controls */}
+            {!isLoading && filteredLogs.length > 0 && (
+              <div className="flex items-center justify-between px-6 py-4 border-t mt-4">
+                <div className="text-sm text-muted-foreground">
+                  Showing {Math.min((currentPage - 1) * itemsPerPage + 1, auditData?.total || 0)} to {Math.min(currentPage * itemsPerPage, auditData?.total || 0)} of {auditData?.total || 0} audit logs
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
+                    disabled={currentPage === 1}
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                    Previous
+                  </Button>
+                  <div className="flex items-center gap-1">
+                    {Array.from({ length: Math.ceil((auditData?.total || 0) / itemsPerPage) }, (_, i) => i + 1)
+                      .filter(page => {
+                        const totalPages = Math.ceil((auditData?.total || 0) / itemsPerPage);
+                        return page === 1 || page === totalPages || Math.abs(page - currentPage) <= 1;
+                      })
+                      .map((page, index, array) => (
+                        <div key={page} className="flex items-center">
+                          {index > 0 && array[index - 1] !== page - 1 && (
+                            <span className="px-2 text-muted-foreground">...</span>
+                          )}
+                          <Button
+                            variant={currentPage === page ? 'default' : 'outline'}
+                            size="sm"
+                            onClick={() => setCurrentPage(page)}
+                            className="w-9"
+                          >
+                            {page}
+                          </Button>
+                        </div>
+                      ))}
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage((prev) => prev + 1)}
+                    disabled={currentPage >= Math.ceil((auditData?.total || 0) / itemsPerPage)}
+                  >
+                    Next
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
       </motion.div>

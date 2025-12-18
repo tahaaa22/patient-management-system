@@ -10,6 +10,59 @@ const logAudit = async (userId, action, entityType, entityId, description, oldVa
     await pool.query(query, [userId, action, entityType, entityId, description, oldValue, newValue, ipAddress]);
 };
 
+// @desc    Get all lab results
+// @route   GET /api/labs
+// @access  Private
+export const getAllLabResults = async (req, res) => {
+    try {
+        const { limit = 50, offset = 0 } = req.query;
+
+        const query = `
+            SELECT 
+                lr.id, lr.patient_id, lr.test_name, lr.value, lr.unit, lr.reference_range,
+                lr.status, lr.date, lr.ordered_by, lr.notes, lr.created_at,
+                p.first_name || ' ' || p.last_name as patient_name,
+                p.national_id as patient_national_id,
+                u.first_name || ' ' || u.last_name as ordered_by_name
+            FROM lab_results lr
+            LEFT JOIN patients p ON lr.patient_id = p.id
+            LEFT JOIN users u ON lr.ordered_by = u.id
+            ORDER BY lr.date DESC
+            LIMIT $1 OFFSET $2
+        `;
+
+        const countQuery = `SELECT COUNT(*) as total FROM lab_results`;
+        
+        const [labResults, countResult] = await Promise.all([
+            pool.query(query, [limit, offset]),
+            pool.query(countQuery)
+        ]);
+
+        res.json({
+            labResults: labResults.rows.map(lr => ({
+                id: lr.id,
+                patientId: lr.patient_id,
+                patientName: lr.patient_name,
+                patientNationalId: lr.patient_national_id,
+                testName: lr.test_name,
+                value: lr.value,
+                unit: lr.unit,
+                referenceRange: lr.reference_range,
+                status: lr.status,
+                date: lr.date,
+                orderedBy: lr.ordered_by,
+                orderedByName: lr.ordered_by_name,
+                notes: lr.notes,
+                createdAt: lr.created_at
+            })),
+            total: parseInt(countResult.rows[0].total)
+        });
+    } catch (error) {
+        console.error('Get all lab results error:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+};
+
 // @desc    Get all lab results for a patient
 // @route   GET /api/patients/:id/labs
 // @access  Private

@@ -10,6 +10,43 @@ const logAudit = async (userId, action, entityType, entityId, description, oldVa
     await pool.query(query, [userId, action, entityType, entityId, description, oldValue, newValue, ipAddress]);
 };
 
+// @desc    Get all consents
+// @route   GET /api/consents
+// @access  Private
+export const getAllConsents = async (req, res) => {
+    try {
+        const { limit = 50, offset = 0 } = req.query;
+
+        const query = `
+            SELECT * FROM consents
+            ORDER BY signed_date DESC
+            LIMIT $1 OFFSET $2
+        `;
+
+        const result = await pool.query(query, [parseInt(limit), parseInt(offset)]);
+
+        res.json({
+            consents: result.rows.map(c => ({
+                id: c.id,
+                patientId: c.patient_id,
+                type: c.type,
+                scope: c.scope,
+                status: c.status,
+                signedDate: c.signed_date,
+                expiryDate: c.expiry_date,
+                signerName: c.signer_name,
+                documentUrl: c.document_url,
+                notes: c.notes,
+                createdAt: c.created_at
+            })),
+            total: result.rows.length
+        });
+    } catch (error) {
+        console.error('Get all consents error:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+};
+
 // @desc    Get all consents for a patient
 // @route   GET /api/patients/:id/consents
 // @access  Private

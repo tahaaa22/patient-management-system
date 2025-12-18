@@ -4,10 +4,35 @@ import {
     createConsent,
     getConsentById,
     getPatientConsents,
+    getAllConsents,
     revokeConsent
 } from '../controllers/consentController.js';
 
 const router = express.Router();
+
+/**
+ * @swagger
+ * /api/consents:
+ *   get:
+ *     summary: Get all consents
+ *     description: Retrieve all consent records
+ *     tags: [Consents]
+ *     parameters:
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *         description: Maximum number of consents to return
+ *       - in: query
+ *         name: offset
+ *         schema:
+ *           type: integer
+ *         description: Number of consents to skip
+ *     responses:
+ *       200:
+ *         description: List of consents
+ */
+router.get('/', authenticateToken, getAllConsents);
 
 /**
  * @swagger

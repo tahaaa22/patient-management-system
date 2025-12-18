@@ -10,6 +10,55 @@ const logAudit = async (userId, action, entityType, entityId, description, oldVa
     await pool.query(query, [userId, action, entityType, entityId, description, oldValue, newValue, ipAddress]);
 };
 
+// @desc    Get all encounters
+// @route   GET /api/encounters
+// @access  Private
+export const getAllEncounters = async (req, res) => {
+    try {
+        const { limit = 50, offset = 0 } = req.query;
+
+        const query = `
+            SELECT 
+                e.id, e.patient_id, e.clinician_id, e.clinician_name, e.date_time,
+                e.type, e.status, e.notes, e.created_at, e.updated_at,
+                p.first_name || ' ' || p.last_name as patient_name,
+                p.national_id as patient_national_id
+            FROM encounters e
+            LEFT JOIN patients p ON e.patient_id = p.id
+            ORDER BY e.date_time DESC
+            LIMIT $1 OFFSET $2
+        `;
+
+        const countQuery = `SELECT COUNT(*) as total FROM encounters`;
+        
+        const [encounters, countResult] = await Promise.all([
+            pool.query(query, [limit, offset]),
+            pool.query(countQuery)
+        ]);
+
+        res.json({
+            encounters: encounters.rows.map(e => ({
+                id: e.id,
+                patientId: e.patient_id,
+                patientName: e.patient_name,
+                patientNationalId: e.patient_national_id,
+                clinicianId: e.clinician_id,
+                clinicianName: e.clinician_name,
+                dateTime: e.date_time,
+                type: e.type,
+                status: e.status,
+                notes: e.notes,
+                createdAt: e.created_at,
+                updatedAt: e.updated_at
+            })),
+            total: parseInt(countResult.rows[0].total)
+        });
+    } catch (error) {
+        console.error('Get all encounters error:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+};
+
 // @desc    Create encounter for patient
 // @route   POST /api/patients/:id/encounters
 // @access  Private
