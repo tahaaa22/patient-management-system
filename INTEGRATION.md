@@ -42,13 +42,13 @@ The frontend is now fully integrated with the backend API:
 VITE_API_URL=http://localhost:3000
 \`\`\`
 
-**Backend (backend/src/.env):**
-\`\`\`
+**Backend (backend/.env):**
+```env
 PORT=3000
-DATABASE_URL=postgresql://...
-JWT_SECRET=q3oniAIrvgPnS8qAZ21DqieOMV7bFCY9
+DATABASE_URL=postgresql://username:password@your-postgres-host/dbname?sslmode=require
+JWT_SECRET=your-super-secret-jwt-key-change-this
 CORS_ORIGIN=http://localhost:8080
-\`\`\`
+```
 
 ### 🚀 How to Run
 

@@ -1,4 +1,4 @@
-# MedTrack PDMS — Patient Data Management System  
+# MedTrack PDMS: Patient Data Management System  
 A full-stack, secure, role-based Patient Data Management System for healthcare organizations.
 
 ---
@@ -138,3 +138,21 @@ This project is suitable for **coursework, academic demonstrations, and biomedic
 4. Generate reports  
 
 ---
+
+## Quick Start
+
+```bash
+# 1. Install frontend and backend dependencies
+npm install
+cd backend && npm install
+
+# 2. Configure backend/.env (see backend/README.md for required variables)
+
+# 3. Start backend and frontend dev servers
+cd backend && npm run dev
+npm run dev
+```
+
+## License
+
+Released under the [MIT License](LICENSE).
